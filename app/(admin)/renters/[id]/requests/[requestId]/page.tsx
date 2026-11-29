@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import RenterPreferenceForm from "@/components/RenterPreferenceForm";
 import RenterContactCard from "@/components/RenterContactCard";
 import { apiClient } from "@/lib/apiClient";
+import AllMarketShareHistory from "@/components/AllMarketShareHistory";
 
 type RequestDetails = {
   _id: string;
@@ -221,6 +222,7 @@ export default function RequestDetailsPage() {
             </div>
             <RenterPreferenceForm data={formattedRequestData} />
           </section>
+          <AllMarketShareHistory requestId={requestId} />
         </>
       ) : null}
     </div>

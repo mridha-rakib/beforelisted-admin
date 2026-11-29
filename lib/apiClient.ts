@@ -62,7 +62,11 @@ const forceSessionLogout = () => {
   if (typeof window === "undefined") return;
   clearSessionAccessToken();
   if (window.location.pathname !== "/signin") {
-    window.location.href = "/signin";
+    // This runs inside a module-level axios interceptor, outside React, so no
+    // Next.js router is available. A full document navigation is intentional:
+    // it discards in-memory authenticated Redux state after a forced logout.
+    // replace() keeps the rejected protected page out of browser history.
+    window.location.replace("/signin");
   }
 };
 

@@ -1,0 +1,23 @@
+# Reviewed historical false positives only. See SECURITY_SCAN.md.
+# Each fingerprint is scoped to a commit, file, rule, and line.
+# New commits and new findings remain subject to the full scan.
+
+# Base64 source chunk decoding to the xorDecode loop; not a credential.
+278b5fd1b45ace9d12cb2d48228a6c6e925602ae:api.js:generic-api-key:1
+278b5fd1b45ace9d12cb2d48228a6c6e925602ae:postcss.config.mjs:generic-api-key:11
+30b0ced9431393a49170d62ac3ac4d86d51f6437:api.js:generic-api-key:1
+30b0ced9431393a49170d62ac3ac4d86d51f6437:postcss.config.mjs:generic-api-key:11
+36daf55a7dab548cb21ee217f66744d05ebc3541:api.js:generic-api-key:1
+36daf55a7dab548cb21ee217f66744d05ebc3541:postcss.config.mjs:generic-api-key:11
+3ce2aff17b0b8d7a74ab32b6a2206f809f1781a9:api.js:generic-api-key:1
+3ce2aff17b0b8d7a74ab32b6a2206f809f1781a9:postcss.config.mjs:generic-api-key:11
+4f111f2e99b11a64d07c3dde4b06aef5adf7b523:api.js:generic-api-key:1
+4f111f2e99b11a64d07c3dde4b06aef5adf7b523:postcss.config.mjs:generic-api-key:11
+5898e6e100fa1430fa2731da9039fbd2e2de6068:api.js:generic-api-key:1
+5898e6e100fa1430fa2731da9039fbd2e2de6068:postcss.config.mjs:generic-api-key:11
+a1370e364bd82d02e78e5aadda1a4029d49df378:api.js:generic-api-key:1
+a1370e364bd82d02e78e5aadda1a4029d49df378:postcss.config.mjs:generic-api-key:11
+d32e8d76e167ab4f77bfcce5dd873f0af4ebf5e9:api.js:generic-api-key:1
+d32e8d76e167ab4f77bfcce5dd873f0af4ebf5e9:postcss.config.mjs:generic-api-key:11
+d60f8a89f5595aad89fad9b1668c1b3a40ec3ba4:api.js:generic-api-key:1
+d60f8a89f5595aad89fad9b1668c1b3a40ec3ba4:postcss.config.mjs:generic-api-key:11
