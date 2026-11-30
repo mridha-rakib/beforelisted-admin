@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import axios from "axios";
 
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, refreshAdminSession } from "@/lib/apiClient";
 import {
   clearSessionAccessToken,
   setSessionAccessToken,
@@ -120,6 +121,20 @@ type AuthState = {
   refreshError: string | null;
 };
 
+export const ADMIN_ROLE = "Admin";
+export const ADMIN_ACCESS_DENIED_MESSAGE =
+  "Access denied. This sign-in is for BeforeListed administrators only.";
+
+/** Server-provided message for a failed request, falling back to a default. */
+export const apiErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+    if (typeof message === "string" && message.trim()) return message;
+    if (error.response?.status === 401) return "Invalid email or password.";
+  }
+  return fallback;
+};
+
 const initialState: AuthState = {
   user: null,
   accessToken: null,
@@ -153,15 +168,20 @@ export const login = createAsyncThunk<
       credentials
     );
 
+    // The API refuses non-admin accounts with 403; this check is defence in
+    // depth so a non-admin session is never stored in the Admin portal.
+    if (response.data.data.user?.role !== ADMIN_ROLE) {
+      clearSessionAccessToken();
+      return rejectWithValue(ADMIN_ACCESS_DENIED_MESSAGE);
+    }
+
     setSessionAccessToken(response.data.data.accessToken);
 
     return response.data.data;
   } catch (error) {
-    if (error instanceof Error) {
-      return rejectWithValue(error.message);
-    }
-
-    return rejectWithValue("Unable to login. Please try again.");
+    return rejectWithValue(
+      apiErrorMessage(error, "Unable to login. Please try again."),
+    );
   }
 });
 
@@ -289,13 +309,7 @@ export const refreshAccessToken = createAsyncThunk<
   { rejectValue: string }
 >("auth/refreshAccessToken", async (_, { rejectWithValue }) => {
   try {
-    const response = await apiClient.post<RefreshTokenResponse>(
-      "/auth/refresh-token"
-    );
-
-    setSessionAccessToken(response.data.data.accessToken);
-
-    return response.data.data;
+    return await refreshAdminSession();
   } catch (error) {
     if (error instanceof Error) {
       return rejectWithValue(error.message);
@@ -311,23 +325,24 @@ export const bootstrapAdminSession = createAsyncThunk<
   { rejectValue: string }
 >("auth/bootstrapAdminSession", async (_, { rejectWithValue }) => {
   try {
-    const refreshResponse = await apiClient.post<RefreshTokenResponse>(
-      "/auth/refresh-token"
-    );
-
-    setSessionAccessToken(refreshResponse.data.data.accessToken);
+    const refreshed = await refreshAdminSession();
 
     const profileResponse = await apiClient.get<ProfileResponse>(
       "/user/profile"
     );
     const profile = profileResponse.data.data;
 
+    if (profile.role !== ADMIN_ROLE) {
+      clearSessionAccessToken();
+      return rejectWithValue(ADMIN_ACCESS_DENIED_MESSAGE);
+    }
+
     const user: User = {
       _id: profile._id ?? profile.email ?? "admin",
       email: profile.email ?? "",
       fullName: profile.fullName ?? "",
       phone: profile.phone ?? "",
-      role: profile.role ?? "Admin",
+      role: profile.role,
       accountStatus: profile.accountStatus ?? "active",
       emailVerified: profile.emailVerified ?? true,
       lastLoginAt: profile.lastLoginAt ?? "",
@@ -343,8 +358,8 @@ export const bootstrapAdminSession = createAsyncThunk<
 
     return {
       user,
-      accessToken: refreshResponse.data.data.accessToken,
-      expiresIn: refreshResponse.data.data.expiresIn,
+      accessToken: refreshed.accessToken,
+      expiresIn: refreshed.expiresIn,
     };
   } catch (error) {
     clearSessionAccessToken();
