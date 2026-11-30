@@ -85,8 +85,8 @@ export function AdminScopeToggle({
   const lockIconSize = isFull ? 12 : 11;
 
   // Knob position: hugs the active side (right for Upcoming, left for
-  // All Market). When locked (Upcoming(m)), the knob still hugs the left
-  // edge to visually reinforce Upcoming(m) as the active label on the left.
+  // All Market). When locked (Upcoming (M)), the knob still hugs the left
+  // edge to visually reinforce Upcoming (M) as the active label on the left.
   const knobLeftPosition = locked
     ? knobLeftEdge
     : isAllMarketActive ? knobLeftEdge : knobRightEdge;
@@ -95,10 +95,10 @@ export function AdminScopeToggle({
       ?? "Scope is locked because this request has matched agents.";
   const isSwitchDisabled = locked || isLoading;
 
-  // Left label: "Upcoming(m)" when locked (rendered in the active blue
+  // Left label: "Upcoming (M)" when locked (rendered in the active blue
   // color since the scope is still Upcoming), otherwise "All Market".
   // Right label is always "Upcoming".
-  const leftLabelText = locked ? "Upcoming(m)" : "All Market";
+  const leftLabelText = locked ? "Upcoming (M)" : "All Market";
   const leftLabelClass = locked
     ? "text-blue-600"
     : isAllMarketActive
