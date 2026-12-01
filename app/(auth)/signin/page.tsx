@@ -143,8 +143,8 @@ export default function SigninPage() {
         </button>
 
         {error ? (
-          <p className="text-red-600 text-sm text-center">
-            Invalid email or password
+          <p role="alert" className="text-red-600 text-sm text-center">
+            {error}
           </p>
         ) : null}
       </form>

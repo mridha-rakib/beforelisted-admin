@@ -20,6 +20,7 @@ interface MovingDiscountCategory {
   slug: string;
   order: number;
   isActive: boolean;
+  iconUrl?: string;
 }
 
 interface MovingDiscountItem {
@@ -202,6 +203,27 @@ export default function MovingDiscountsPage() {
   }, [selectedCategoryId]);
 
   // ───────── category actions ─────────
+
+  const handleUploadIcon = async (categoryId: string, file: File) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size === 0 || file.size > 1024 * 1024) {
+      flashError("Choose a PNG, JPEG, or WebP icon up to 1 MB.");
+      return;
+    }
+    setMutating(true);
+    try {
+      const form = new FormData();
+      form.append("icon", file);
+      await apiClient.post(`/moving-discounts/admin/categories/${categoryId}/icon`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      await fetchCategories();
+      flashSuccess("Category icon updated.");
+    } catch (err) {
+      flashError(extractErrorMessage(err, "Failed to upload category icon."));
+    } finally {
+      setMutating(false);
+    }
+  };
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -586,6 +608,21 @@ export default function MovingDiscountsPage() {
                         className="flex gap-3 mt-2"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        <label className="cursor-pointer text-xs font-semibold text-blue-600 hover:text-blue-800">
+                          {category.iconUrl ? "Replace Icon" : "Upload Icon"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            aria-label={`Upload icon for ${category.title}`}
+                            disabled={isBusy}
+                            className="sr-only"
+                            onChange={(event) => {
+                              const file = event.currentTarget.files?.[0];
+                              event.currentTarget.value = "";
+                              if (file) void handleUploadIcon(category._id, file);
+                            }}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => handleStartEditCategory(category)}

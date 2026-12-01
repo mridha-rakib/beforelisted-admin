@@ -1,8 +1,9 @@
 "use client";
+import { marketingPreferenceControl } from "@/lib/marketingPreference";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Download } from "lucide-react";
+import { Eye, Download, Lock } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
 
 type Renter = {
@@ -14,6 +15,8 @@ type Renter = {
   totalListings: number;
   isBlocked?: boolean;
   registrationType?: string;
+  marketing_emails?: "Active" | "Unsubscribed";
+  marketing_unsubscribed_source?: "Admin" | "Renter" | null;
   referralInfo?: {
     registrationType?: string;
     referredByAgentId?: string | null;
@@ -25,6 +28,7 @@ type Renter = {
     } | null;
   };
   createdAt: string;
+  registrationDate?: string | null;
 };
 
 type Pagination = {
@@ -69,6 +73,9 @@ export default function RenterManagement() {
   >("idle");
   const [exportError, setExportError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [marketingPending, setMarketingPending] = useState<string | null>(null);
+  const [marketingError, setMarketingError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const limit = 10;
 
   const downloadFile = (url: string) => {
@@ -91,7 +98,7 @@ export default function RenterManagement() {
         const response = await apiClient.get<RentersResponse>(
           "/renter/admin/renters",
           {
-            params: { page, limit },
+            params: { page, limit, ...(search.trim() ? { search: search.trim() } : {}) },
           },
         );
 
@@ -101,6 +108,8 @@ export default function RenterManagement() {
         setStatus("idle");
       } catch (err) {
         if (!isMounted) return;
+        setRenters([]);
+        setPagination(null);
         setStatus("failed");
         setError(
           err instanceof Error ? err.message : "Unable to load renters.",
@@ -113,7 +122,7 @@ export default function RenterManagement() {
     return () => {
       isMounted = false;
     };
-  }, [page]);
+  }, [page, search]);
 
   const handleExport = async () => {
     try {
@@ -140,6 +149,22 @@ export default function RenterManagement() {
   };
 
   const isExporting = exportStatus === "loading";
+
+  const updateMarketing = async (renter: Renter, active: boolean) => {
+    setMarketingPending(renter._id);
+    setMarketingError(null);
+    try {
+      const action = active ? "marketing-reactivate" : "marketing-unsubscribe";
+      await apiClient.post(`/renter/admin/renters/${renter._id}/${action}`);
+      setRenters((current) => current.map((item) => item._id === renter._id
+        ? { ...item, marketing_emails: active ? "Active" : "Unsubscribed", marketing_unsubscribed_source: active ? null : "Admin" }
+        : item));
+    } catch {
+      setMarketingError("Unable to update marketing email preferences. Refresh the list and try again.");
+    } finally {
+      setMarketingPending(null);
+    }
+  };
 
   const totalItems = pagination?.totalItems ?? renters.length;
   const itemsPerPage = pagination?.itemsPerPage ?? limit;
@@ -177,6 +202,12 @@ export default function RenterManagement() {
     return `${firstInitial}.${lastName}`;
   };
 
+  const formatRegistrationDate = (value?: string | null) => {
+    if (!value) return "Unavailable";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Unavailable" : date.toLocaleDateString();
+  };
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -199,6 +230,20 @@ export default function RenterManagement() {
       {exportError ? (
         <p className="text-sm text-red-600">{exportError}</p>
       ) : null}
+      {marketingError ? <p role="alert" className="text-sm text-red-600">{marketingError}</p> : null}
+
+      <label className="block text-sm font-medium text-[#0B0B2C]">
+        Search renters by name or email
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => {
+            setPage(1);
+            setSearch(event.target.value);
+          }}
+          className="mt-2 block w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2"
+        />
+      </label>
 
       {/* TABLE WRAPPER — scrollable */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
@@ -206,7 +251,7 @@ export default function RenterManagement() {
           <table className="min-w-max w-full border-collapse">
             <thead className="bg-blue-200 text-[#0B0B2C]">
               <tr>
-                {["No", "Name", "Email", "Phone", "Referral", "Actions"].map(
+                {["No", "Name", "Email", "Phone", "Referral", "Register Date", "Marketing Emails", "Actions"].map(
                   (h) => (
                     <th
                       key={h}
@@ -222,13 +267,19 @@ export default function RenterManagement() {
             <tbody>
               {status === "loading" ? (
                 <tr>
-                  <td colSpan={6} className="py-6 px-6 text-sm text-gray-500">
+                  <td colSpan={8} className="py-6 px-6 text-sm text-gray-500">
                     Loading renters...
+                  </td>
+                </tr>
+              ) : status === "failed" ? (
+                <tr>
+                  <td colSpan={8} className="py-6 px-6 text-sm text-red-600" role="alert">
+                    {error ?? "Unable to load renters."}
                   </td>
                 </tr>
               ) : renters.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 px-6 text-sm text-gray-500">
+                  <td colSpan={8} className="py-6 px-6 text-sm text-gray-500">
                     {error ?? "No renters found."}
                   </td>
                 </tr>
@@ -286,6 +337,21 @@ export default function RenterManagement() {
                         <span className="inline-flex items-center rounded-full border border-blue-500 text-blue-600 px-2.5 py-0.5 text-xs font-semibold">
                           {formatReferralName(referralName ?? "")}
                         </span>
+                      </td>
+
+                      <td className="py-3 px-6 text-sm whitespace-nowrap">
+                        {formatRegistrationDate(renter.registrationDate)}
+                      </td>
+
+                      <td className="py-3 px-6 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          aria-label={`Marketing emails for ${renter.fullName}`}
+                          checked={marketingPreferenceControl(renter.marketing_emails, renter.marketing_unsubscribed_source).active}
+                          disabled={marketingPending !== null || marketingPreferenceControl(renter.marketing_emails, renter.marketing_unsubscribed_source).locked}
+                          onChange={(event) => updateMarketing(renter, event.target.checked)}
+                        />
+                        {renter.marketing_unsubscribed_source === "Renter" ? <Lock className="ml-2 inline-block h-4 w-4" aria-label="Unsubscribed by renter" /> : null}
                       </td>
 
                       <td className="py-3 px-6 whitespace-nowrap">
